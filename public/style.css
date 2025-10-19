@@ -1,0 +1,169 @@
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+body { background: #f8f9fa; color: #333; }
+
+/* Header */
+header { background: #fff; border-bottom: 1px solid #eee; }
+.container { width: 1200px; max-width: 95%; margin: auto; }
+.nav-main { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
+.logo { font-size: 22px; font-weight: 600; color: #007bff; }
+.search-box { flex: 1; margin: 0 20px; position: relative; }
+.search-box input { width: 100%; padding: 10px 40px 10px 15px; border-radius: 30px; border: 1px solid #ccc; }
+.search-box button { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: none; background: transparent; font-size: 18px; cursor: pointer; color: #555; }
+.nav-links a { margin-left: 20px; font-size: 14px; color: #333; transition: 0.3s; }
+.nav-links a:hover { color: #007bff; }
+
+/* Banner */
+.banner { position: relative; overflow: hidden; margin-top: 10px; }
+.banner img { width: 100%; height: 380px; object-fit: cover; border-radius: 10px; }
+.banner button { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.4); color: #fff; border: none; font-size: 22px; border-radius: 50%; padding: 10px; cursor: pointer; display: none; }
+.banner:hover button { display: block; }
+.banner .prev { left: 15px; }
+.banner .next { right: 15px; }
+
+/* Danh mục */
+.categories {
+  margin: 40px auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;       /* khoảng cách giữa các box */
+  justify-content: center; /* căn giữa */
+}
+.category {
+  flex: 1 1 200px; /* độ rộng tối thiểu 200px, co giãn linh hoạt */
+  max-width: 250px; 
+  background: #fff;
+  padding: 20px;
+  border-radius: 10px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  transition: 0.3s;
+}
+.category:hover { transform: translateY(-5px); }
+.category i { font-size: 30px; color: #007bff; margin-bottom: 10px; display: block; }
+
+/* Sản phẩm */
+.products {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  justify-content: center;
+}
+.product {
+  flex: 1 1 250px;
+  max-width: 300px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  overflow: hidden;
+  transition: 0.3s;
+}
+.product:hover { transform: translateY(-5px); }
+.product img { width: 100%; height: 200px; object-fit: cover; }
+.product-info { padding: 15px; }
+.product-info h3 { font-size: 16px; margin-bottom: 8px; }
+.product-info p { color: #007bff; font-weight: bold; }
+.btn-buy {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 8px 15px;
+  background: #007bff;
+  color: #fff;
+  border-radius: 30px;
+  font-size: 14px;
+  transition: 0.3s;
+}
+.btn-buy:hover { background: #0056b3; }
+
+
+/* Footer */
+footer { background: #222; color: #aaa; text-align: center; padding: 20px; margin-top: 40px; }
+footer a { color: #fff; margin: 0 10px; }
+
+/* login */
+.auth-section {
+  display: flex;
+  justify-content: center;
+  margin: 50px 0;
+   margin: 50px auto;
+}
+
+.auth-container {
+  width: 400px;
+  background: #fff;
+  padding: 30px;
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+  margin: 0 auto;
+}
+
+.auth-tabs {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 20px;
+}
+
+.auth-tabs .tab {
+  flex: 1;
+  padding: 10px 0;
+  background: #f5f5f5;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.3s;
+  text-align: center;
+}
+
+.auth-tabs .tab.active {
+  background: #007bff;
+  color: #fff;
+}
+
+.auth-form {
+  display: none;
+  flex-direction: column;
+}
+
+.auth-form.active {
+  display: flex;
+}
+
+.auth-form input {
+  padding: 12px 15px;
+  margin-bottom: 15px;
+  border-radius: 30px;
+  border: 1px solid #ccc;
+  font-size: 14px;
+}
+
+.auth-form button {
+  padding: 12px;
+  border: none;
+  border-radius: 30px;
+  background: #007bff;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.auth-form button:hover {
+  background: #0056b3;
+}
+
+.auth-form .switch {
+  margin-top: 10px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.auth-form .switch .switch-tab {
+  color: #007bff;
+  cursor: pointer;
+  font-weight: 600;
+}
+.h2{
+  margin: 10px auto;
+}
+a{
+  text-decoration: none;
+}
