@@ -32,7 +32,7 @@ function deleteUserById($pdo, $userId) {
     return $stmt->rowCount() > 0; // Trả về true nếu xóa thành công
 }
 function updateUserRole($pdo, $id, $role) {
-    $allowedRoles = ['customer', 'admin', 'shipper'];
+    $allowedRoles = ['customer', 'admin'];
     if (!in_array($role, $allowedRoles)) return false;
 
     $stmt = $pdo->prepare("UPDATE users SET role = :role WHERE id = :id");

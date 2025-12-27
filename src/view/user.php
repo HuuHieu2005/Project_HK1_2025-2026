@@ -11,20 +11,25 @@
 </head>
 <?php
 session_start();
-if(!isset($_SESSION['id'])){
+if (!isset($_SESSION['id'])) {
   header("Location: /dangnhap"); // nếu chưa đăng nhập thì chuyển tới login
   exit;
 }
 ?>
+
 <body>
   <!-- Navbar -->
   <header>
     <div class="container nav-main">
       <div class="logo">ShopCôngNghệ</div>
       <div class="search-box">
-        <input type="text" placeholder="Bạn cần tìm gì...">
-        <button><i class="bi bi-search"></i></button>
+        <form method="get" action="/user" style="display: flex;">
+          <input type="text" name="keyword" placeholder="Bạn cần tìm gì..."
+            value="<?= isset($_GET['keyword']) ? htmlspecialchars($_GET['keyword']) : '' ?>">
+          <button type="submit"><i class="bi bi-search"></i></button>
+        </form>
       </div>
+
       <div class="nav-links">
         <a href="/infor"><i class="bi bi-person-circle"></i></a>
         <a href="/cart"><i class="bi bi-cart4"></i> Giỏ hàng</a>
@@ -67,7 +72,7 @@ if(!isset($_SESSION['id'])){
         echo '  <div class="product-info">';
         echo '    <h3><a href="/detail?id=' . $product['id'] . '">'
           . htmlspecialchars($product['name']) . '</a></h3>';
-        echo '    <p>' . number_format($product['price']) . '</p>';
+        echo '    <p>' . number_format($product['sale_price']) . '</p>';
         echo '<a onclick="return confirm(\'Bạn có muốn thêm vào giỏ hàng?\')" href="/insertToCart?id=' . $product['id'] . '" class="btn-buy">Mua ngay</a>';
         echo '  </div>';
         echo '</div>';

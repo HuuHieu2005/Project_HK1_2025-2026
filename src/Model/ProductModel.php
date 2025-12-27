@@ -3,16 +3,18 @@ require_once __DIR__ . '/bootstrap.php';
 
 function getAllProducts($pdo)
 {
-    $stmt = $pdo->query("SELECT p.id, p.name, p.price, i.image_url 
-                         FROM products p, product_images i 
-                         WHERE p.id = i.product_id and p.status='đang kinh doanh'");
+    $stmt = $pdo->query("SELECT p.id, p.name, p.price, i.image_url, ps.sale_price 
+                         FROM products p, product_images i, product_sale_prices ps 
+                         WHERE p.id = i.product_id
+                         AND ps.end_date is NULL
+ and p.status='đang kinh doanh' and p.id=ps.product_id");
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 // Lấy 1 sản phẩm theo ID
 function getProductById($pdo, $id)
 {
     // Lấy thông tin sản phẩm
-    $stmt = $pdo->prepare("SELECT * FROM products WHERE id = :id");
+    $stmt = $pdo->prepare("SELECT * FROM products p WHERE id = :id");
     $stmt->execute(['id' => $id]);
     $product = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -37,6 +39,11 @@ function getProductById($pdo, $id)
     $stmt->execute(['cid' => $product['category_id']]);
     $category = $stmt->fetch(PDO::FETCH_ASSOC);
     $product['category_name'] = $category ? $category['name'] : null;
+    // lấy giá bán
+    $stmt = $pdo->prepare("SELECT sale_price FROM product_sale_prices WHERE product_id = :id AND end_date IS NULL");
+    $stmt->execute(['id' => $id]);
+    $sale = $stmt->fetch(PDO::FETCH_ASSOC);
+    $product['sale'] = $sale ? $sale['sale_price'] : null;
 
     return $product;
 }
@@ -51,9 +58,12 @@ function getAllCategories($pdo)
 }
 function getProductsByCategory($pdo, $categoryId)
 {
-    $stmt = $pdo->prepare("SELECT p.id, p.name, p.price, i.image_url 
-                           FROM products p, product_images i 
-                           WHERE p.id = i.product_id AND p.category_id = :cat and p.status='đang kinh doanh'");
+    $stmt = $pdo->prepare("SELECT p.id, p.name, p.price, i.image_url , ps.sale_price
+                           FROM products p, product_images i, product_sale_prices ps 
+                           WHERE p.id = i.product_id
+                           and ps.end_date is NULL and
+                           ps.product_id = p.id
+                        AND p.category_id = :cat and p.status='đang kinh doanh'");
     $stmt->execute(['cat' => $categoryId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -61,11 +71,13 @@ function getProductManage($pdo)
 {
     $stmt = $pdo->prepare("
         SELECT 
-            p.name AS product_name,p.id,  p.price, c.name AS category_name,i.image_url, sl.stock_quantity,p.status
-        FROM products p, product_images i, inventory sl, categories c
+            p.name AS product_name,p.id,  p.price,
+             c.name AS category_name,i.image_url, sl.stock_quantity,p.status, ps.sale_price as sale
+        FROM products p, product_images i, inventory sl, categories c, product_sale_prices ps
         WHERE p.id = i.product_id 
           AND p.id = sl.product_id 
           AND p.category_id = c.id
+          and ps.end_date is NULL and p.id=ps.product_id
     ");
     $stmt->execute();
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -105,6 +117,16 @@ function insertSL($pdo, $product_id, $stock_quantity)
         'stock_quantity' => $stock_quantity
     ]);
 }
+function insertsale($pdo, $product_id, $sale_price)
+{
+    $stmt = $pdo->prepare("INSERT INTO product_sale_prices (product_id, sale_price, start_date) 
+                       VALUES ( :product_id, :sale_price, NOW()) 
+    ");
+    return  $stmt->execute([
+        ':product_id' => $product_id,
+        ':sale_price' => $sale_price
+    ]);
+}
 function deleteProduct($pdo, $id)
 {
     try {
@@ -114,6 +136,7 @@ function deleteProduct($pdo, $id)
         $hasOrders = $check->fetchColumn();
 
         if ($hasOrders > 0) {
+            session_start();
             // Nếu sản phẩm đã được đặt hàng -> không cho xóa
             $_SESSION['error_message'] = "Không thể xóa sản phẩm vì đã có trong đơn hàng.";
             return false;
@@ -138,7 +161,9 @@ function deleteProduct($pdo, $id)
         // Xóa tồn kho
         $stmt = $pdo->prepare("DELETE FROM inventory WHERE product_id = :id");
         $stmt->execute(['id' => $id]);
-
+        //xóa giá bán
+        $stmt = $pdo->prepare("DELETE FROM product_sale_prices WHERE product_id = :id");
+        $stmt->execute(['id' => $id]);
         // Cuối cùng: Xóa sản phẩm
         $stmt = $pdo->prepare("DELETE FROM products WHERE id = :id");
         return $stmt->execute(['id' => $id]);
@@ -149,7 +174,7 @@ function deleteProduct($pdo, $id)
     }
 }
 
-function updateProduct($pdo, $id, $name, $price, $category_id, $quantity, $image_url, $status, $description)
+function updateProduct($pdo, $id, $name, $price,$sale, $category_id, $quantity, $image_url, $status, $description)
 {
     try {
         // Cập nhật thông tin sản phẩm
@@ -183,6 +208,19 @@ function updateProduct($pdo, $id, $name, $price, $category_id, $quantity, $image
                 'id' => $id
             ]);
         }
+        // cập nhật giá bán 
+        $sql = "UPDATE product_sale_prices set end_date = NOW() WHERE product_id = :id AND end_date IS NULL";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([
+            'id' => $id
+        ]);
+        $sql = "INSERT INTO product_sale_prices (product_id, sale_price, start_date) 
+                VALUES (:id, :sale_price, NOW())";
+        $stmt = $pdo->prepare($sql);        
+        $stmt->execute([
+            'id' => $id,
+            'sale_price' => $sale
+        ]);
 
         return true;
     } catch (PDOException $e) {
@@ -201,12 +239,13 @@ function getProduct($pdo, $id)
             pi.image_url,
             i.stock_quantity,
             c.name AS category_name,p.status
-        FROM products p, product_images pi, inventory i, categories c
+            , ps.sale_price
+        FROM products p, product_images pi, inventory i, categories c, product_sale_prices ps   
         WHERE p.id = :id
           AND p.id = pi.product_id
           AND p.id = i.product_id
           AND p.category_id = c.id
-        LIMIT 1
+          and ps.end_date is NULL and p.id=ps.product_id
     ");
     $stmt->execute(['id' => $id]);
     $product = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -250,6 +289,22 @@ function productDetailController($pdo, $id)
     }
     require __DIR__ . '/../view/detail.php';
 }
+function userHasPurchased($pdo, $product_id, $user_id)
+{
+    $stmt = $pdo->prepare("
+        SELECT COUNT(*) 
+        FROM order_items, orders
+        WHERE order_items.order_id = orders.id
+          AND orders.user_id = :user_id
+          AND order_items.product_id = :product_id
+          AND orders.status = 'giao hàng thành công'
+    ");
+    $stmt->execute([
+        'user_id' => $user_id,
+        'product_id' => $product_id
+    ]);
+    return $stmt->fetchColumn() > 0;
+}
 
 function addReview($pdo, $product_id, $user_id, $rating, $comment)
 {
@@ -276,16 +331,30 @@ function deleteReview($pdo, $reviewId, $userId)
 
 function getCartItems($pdo, $userId)
 {
-    $sql = "SELECT ci.id AS cart_item_id, ci.quantity, p.id AS product_id, p.name, p.price, pi.image_url
-            FROM cart_items ci
-            JOIN carts c ON ci.cart_id = c.id
-            JOIN products p ON ci.product_id = p.id
-            LEFT JOIN product_images pi ON p.id = pi.product_id
-            WHERE c.user_id = :uid";
+    $sql = "
+        SELECT 
+            ci.id AS cart_item_id,
+            ci.quantity,
+            p.id AS product_id,
+            p.name,
+            p.price,
+            pi.image_url,
+            COALESCE(ps.sale_price, p.price) AS current_price
+        FROM cart_items ci, carts c, products p, product_images pi, product_sale_prices ps
+        WHERE ci.cart_id = c.id
+          AND ci.product_id = p.id
+          AND p.id = pi.product_id
+          AND c.user_id = :uid
+          AND p.id = ps.product_id
+          AND ps.end_date IS NULL
+    ";
+
     $stmt = $pdo->prepare($sql);
     $stmt->execute(['uid' => $userId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
+
+
 
 
 // Lấy cart id hoặc tạo mới nếu chưa có
@@ -304,67 +373,60 @@ function getOrCreateCartId($pdo, $userId)
     }
 }
 
-// Thêm sản phẩm vào giỏ
-// function capNhatTrangThaiDonHang($pdo, $userId) {
-//     try {
-//         $sql = "UPDATE orders 
-//                 SET status = 'đang vận chuyển' 
-//                 WHERE user_id = :user_id AND status = 'chờ xử lý'";
-        
-//         $stmt = $pdo->prepare($sql);
-//         $stmt->execute(['user_id' => $userId]);
-        
-//         if ($stmt->rowCount() > 0) {
-//             echo "Đã cập nhật " . $stmt->rowCount() . " đơn hàng sang 'đang vận chuyển'.";
-//         } else {
-//             echo "Không có đơn hàng nào ở trạng thái 'chờ xử lý'.";
-//         }
-//     } catch (PDOException $e) {
-//         echo "Lỗi: " . $e->getMessage();
-//     }
-// }
-
 function addToCart($pdo, $userId, $productId, $quantity = 1)
 {
     try {
-        $check = $pdo->prepare("SELECT status FROM products WHERE id = :pid");
-        $check->execute(['pid' => $productId]);
-        $product = $check->fetch(PDO::FETCH_ASSOC);
+        // Kiểm tra sản phẩm tồn tại và đang kinh doanh
+        $stmtCheck = $pdo->prepare("SELECT status FROM products WHERE id = :pid");
+        $stmtCheck->execute(['pid' => $productId]);
+        $product = $stmtCheck->fetch(PDO::FETCH_ASSOC);
 
         if (!$product) {
-            error_log("addToCart: product not found - productId={$productId}, userId={$userId}");
             $_SESSION['error_message'] = "Sản phẩm không tồn tại.";
             return false;
         }
 
         if ($product['status'] !== 'đang kinh doanh') {
-            error_log("addToCart: product not available (status={$product['status']}) - productId={$productId}, userId={$userId}");
             $_SESSION['error_message'] = "Sản phẩm này hiện không còn kinh doanh, không thể thêm vào giỏ.";
             return false;
         }
 
+        // Lấy hoặc tạo cart cho user
         $cartId = getOrCreateCartId($pdo, $userId);
 
-        $stmt = $pdo->prepare("SELECT id, quantity FROM cart_items WHERE cart_id = :cid AND product_id = :pid");
-        $stmt->execute(['cid' => $cartId, 'pid' => $productId]);
-        $item = $stmt->fetch(PDO::FETCH_ASSOC);
+        // Kiểm tra sản phẩm đã có trong giỏ chưa
+        $stmtItem = $pdo->prepare("SELECT id, quantity FROM cart_items WHERE cart_id = :cid AND product_id = :pid");
+        $stmtItem->execute(['cid' => $cartId, 'pid' => $productId]);
+        $item = $stmtItem->fetch(PDO::FETCH_ASSOC);
 
         if ($item) {
+            // Nếu có, cập nhật số lượng
             $newQty = $item['quantity'] + $quantity;
-            $stmt = $pdo->prepare("UPDATE cart_items SET quantity = :q WHERE id = :id");
-            $stmt->execute(['q' => $newQty, 'id' => $item['id']]);
+            $stmtUpdate = $pdo->prepare("UPDATE cart_items SET quantity = :q WHERE id = :id");
+            $stmtUpdate->execute(['q' => $newQty, 'id' => $item['id']]);
         } else {
-            $stmt = $pdo->prepare("INSERT INTO cart_items (cart_id, product_id, quantity) VALUES (:cid, :pid, :q)");
-            $stmt->execute(['cid' => $cartId, 'pid' => $productId, 'q' => $quantity]);
+            // Nếu chưa có, thêm mới (không lưu giá)
+            $stmtInsert = $pdo->prepare("
+                INSERT INTO cart_items (cart_id, product_id, quantity)
+                VALUES (:cid, :pid, :q)
+            ");
+            $stmtInsert->execute([
+                'cid' => $cartId,
+                'pid' => $productId,
+                'q' => $quantity
+            ]);
         }
 
         return true;
+
     } catch (Exception $e) {
-        error_log("Lỗi khi thêm sản phẩm vào giỏ: " . $e->getMessage() . " - productId={$productId}, userId={$userId}");
         $_SESSION['error_message'] = "Đã xảy ra lỗi khi thêm vào giỏ hàng.";
+        error_log("Lỗi addToCart: " . $e->getMessage() . " - productId={$productId}, userId={$userId}");
         return false;
     }
 }
+
+
 
 
 
@@ -434,13 +496,22 @@ function placeOrder($pdo, $userId)
     // Lấy danh sách sản phẩm được chọn
     $selectedProducts = $_GET['selected_products'] ?? [];
     if (empty($selectedProducts) || !is_array($selectedProducts)) {
-        throw new Exception('Vui lòng chọn ít nhất một sản phẩm để đặt hàng!');
+        $_SESSION['error_message'] = 'vui lòng chọn ít nhất một sản phẩm để đặt hàng!';
+
+                // Chuyển hướng người dùng về trang giỏ hàng (hoặc trang bạn muốn)
+                header('Location: /cart');
+                exit();
     }
 
     // Lấy địa chỉ giao hàng của người dùng
     $address = getUserAddress($pdo, $userId);
     if (!$address) {
-        throw new Exception('Bạn chưa có địa chỉ giao hàng!');
+        // Lưu thông báo lỗi vào session
+                $_SESSION['error_message'] = 'vui lòng nhập đầy đủ thông tin địa chỉ!';
+
+                // Chuyển hướng người dùng về trang giỏ hàng (hoặc trang bạn muốn)
+                header('Location: /infor');
+                exit();
     }
 
     // Tạo chuỗi "?, ?, ?" tương ứng với số lượng sản phẩm được chọn
@@ -451,11 +522,13 @@ function placeOrder($pdo, $userId)
         SELECT 
             ci.product_id, 
             ci.quantity, 
-            p.price, 
+            ps.sale_price AS price, 
             p.name
-        FROM cart_items ci, carts c, products p
+        FROM cart_items ci, carts c, products p, product_sale_prices ps
         WHERE ci.cart_id = c.id
           AND ci.product_id = p.id
+        AND ps.product_id = p.id
+        and ps.end_date is NULL
           AND c.user_id = ?
           AND ci.product_id IN ($inQuery)
     ";
@@ -506,8 +579,14 @@ function placeOrder($pdo, $userId)
             ]);
 
             if ($stmtUpdateStock->rowCount() === 0) {
-                throw new Exception('Sản phẩm "' . htmlspecialchars($item['name']) . '" không đủ tồn kho.');
+                // Lưu thông báo lỗi vào session
+                $_SESSION['error_message'] = 'Sản phẩm "' . htmlspecialchars($item['name']) . '" không đủ tồn kho.';
+
+                // Chuyển hướng người dùng về trang giỏ hàng (hoặc trang bạn muốn)
+                header('Location: /cart');
+                exit();
             }
+
 
             // Thêm sản phẩm vào chi tiết đơn hàng
             $stmtItem->execute([
@@ -529,7 +608,6 @@ function placeOrder($pdo, $userId)
 
         $pdo->commit();
         return $orderId;
-
     } catch (Exception $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -560,6 +638,7 @@ function getOrdersByUser($pdo, $user_id)
           AND pi.product_id = p.id
           AND i.product_id = p.id
           AND o.user_id = :user_id
+          and o.status = 'giao hàng thành công'
         ORDER BY o.created_at DESC
     ";
 
@@ -684,32 +763,37 @@ function updateUserProfile($pdo, $userId, $fullName, $email, $phone, $addressId 
 }
 
 /////////////////////////////////////////
-function getOrdersByUser1($pdo, $userId,$status) {
-  $sql = "
-    SELECT 
-        o.id AS order_id,
-        o.created_at,
-        o.status,
-        o.total_amount,
-        p.name AS product_name,
-        pi.image_url AS product_image,
-        u.full_name AS user_name
-    FROM orders o, order_items oi, products p, product_images pi,users u
-    WHERE o.id = oi.order_id
-      AND oi.product_id = p.id
-      AND pi.product_id = p.id
-      AND o.user_id = :userId
-      AND o.user_id = u.id
-      AND o.status = :status
-    ORDER BY o.created_at DESC
-";
-
+function getOrdersByUser1($pdo, $userId)
+{
+    $sql = "
+        SELECT 
+            o.id AS order_id,
+            o.created_at,
+            o.status,
+            o.total_amount,
+            oi.product_id,
+            oi.quantity,
+            oi.price AS price_at_order,
+            p.name AS product_name,
+            pi.image_url AS product_image,
+            u.full_name AS user_name
+        FROM orders o, order_items oi, products p, product_images pi, users u
+        WHERE o.id = oi.order_id
+          AND oi.product_id = p.id
+          AND pi.product_id = p.id
+          AND o.user_id = u.id
+          AND o.user_id = :userId
+        ORDER BY o.created_at DESC
+    ";
 
     $stmt = $pdo->prepare($sql);
-    $stmt->execute(['userId' => $userId,'status'=>$status]);
+    $stmt->execute(['userId' => $userId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
-function getPendingOrdersWithProducts($pdo) {
+
+
+function getPendingOrdersWithProducts($pdo, $status)
+{
     $sql = "
         SELECT 
             o.id AS order_id,
@@ -722,15 +806,15 @@ function getPendingOrdersWithProducts($pdo) {
             a.city,
             a.country,
             a.postal_code
-        FROM orders o, users u, addresses a
-        WHERE 
-            o.user_id = u.id
-            AND o.address_id = a.id
-            AND o.status = 'đang chờ xử lý'
+        FROM orders o
+        JOIN users u ON o.user_id = u.id
+        JOIN addresses a ON o.address_id = a.id
+        WHERE o.status = :status
         ORDER BY o.created_at DESC
     ";
 
-    $stmt = $pdo->query($sql);
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute(['status' => $status]);
     $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     // Lấy sản phẩm của từng đơn hàng
@@ -738,10 +822,15 @@ function getPendingOrdersWithProducts($pdo) {
         $order_id = $order['order_id'];
 
         $stmtItems = $pdo->prepare("
-            SELECT p.name AS product_name, oi.quantity, oi.price
-            FROM order_items oi, products p
-            WHERE oi.product_id = p.id
-              AND oi.order_id = :order_id
+           SELECT 
+    p.name AS product_name,
+    oi.product_id,
+    oi.quantity,
+    oi.price
+FROM order_items oi, products p
+WHERE oi.product_id = p.id
+  AND oi.order_id = :order_id
+
         ");
         $stmtItems->execute(['order_id' => $order_id]);
         $order['products'] = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
@@ -752,17 +841,71 @@ function getPendingOrdersWithProducts($pdo) {
 
 
 
-function cancelOrder($pdo, $orderId, $userId) {
-    // Cập nhật trạng thái đơn hàng thành 'đã hủy'
-    $sql = "UPDATE orders SET status = 'đã hủy' WHERE id = :orderId AND user_id = :userId AND status = 'đang chờ xử lý'";
-    $stmt = $pdo->prepare($sql);
-    return $stmt->execute(['orderId' => $orderId, 'userId' => $userId]);
+
+function cancelOrder($pdo, $orderId, $userId)
+{
+    try {
+        $pdo->beginTransaction();
+
+        // Lấy danh sách sản phẩm và số lượng trong đơn hàng
+        $sqlItems = "SELECT product_id, quantity FROM order_items WHERE order_id = :orderId";
+        $stmtItems = $pdo->prepare($sqlItems);
+        $stmtItems->execute(['orderId' => $orderId]);
+        $items = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
+
+        if (empty($items)) {
+            $pdo->rollBack();
+            return false; // đơn hàng không có sản phẩm
+        }
+
+        // Cộng lại tồn kho
+        $stmtUpdateStock = $pdo->prepare("
+            UPDATE inventory
+            SET stock_quantity = stock_quantity + :qty
+            WHERE product_id = :pid
+        ");
+
+        foreach ($items as $item) {
+            $stmtUpdateStock->execute([
+                'qty' => $item['quantity'],
+                'pid'  => $item['product_id']
+            ]);
+        }
+
+        // Cập nhật trạng thái đơn hàng thành 'đã hủy'
+        $sqlOrder = "
+            UPDATE orders 
+            SET status = 'đã hủy' 
+            WHERE id = :orderId 
+              AND user_id = :userId 
+              AND status = 'đang chờ xử lý'
+        ";
+        $stmtOrder = $pdo->prepare($sqlOrder);
+        $stmtOrder->execute(['orderId' => $orderId, 'userId' => $userId]);
+
+        // Commit transaction
+        $pdo->commit();
+        return true;
+
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
 }
-function shippingOrder($pdo, $orderId, $userId) {
+
+function shippingOrder($pdo, $orderId, $userId)
+{
     // Cập nhật trạng thái đơn hàng thành 'đã hủy'
     $sql = "UPDATE orders SET status = 'đang vận chuyển' WHERE id = :orderId AND user_id = :userId AND status = 'đang chờ xử lý'";
     $stmt = $pdo->prepare($sql);
     return $stmt->execute(['orderId' => $orderId, 'userId' => $userId]);
+}
+// Cho phép cập nhật trạng thái bởi admin/shipper (không kiểm tra user_id)
+function shippingOrderByAdmin($pdo, $orderId)
+{
+    $sql = "UPDATE orders SET status = 'đang vận chuyển' WHERE id = :orderId AND status = 'đang chờ xử lý'";
+    $stmt = $pdo->prepare($sql);
+    return $stmt->execute(['orderId' => $orderId]);
 }
 //
 function getOrdersByStatus($pdo, $status)
@@ -827,17 +970,199 @@ function getOrdersByStatus($pdo, $status)
         }
 
         return $orders;
-
     } catch (PDOException $e) {
         echo "Lỗi khi lấy danh sách đơn hàng: " . $e->getMessage();
         return [];
     }
 }
-function makeshipper($pdo, $orderId) {
-    $sql="UPDATE orders SET status = 'giao hàng thành công' WHERE  status = 'đang vận chuyển' AND id = :orderId"; ;
+function makeshipper($pdo, $orderId)
+{
+    $sql = "UPDATE orders SET status = 'giao hàng thành công' WHERE status = 'đang vận chuyển' AND id = :orderId";
     $stmt = $pdo->prepare($sql);
-    $stmt->execute(['orderId' => $orderId]);
+    return $stmt->execute(['orderId' => $orderId]);
+}
+
+function getRevenueByDay($pdo)
+{
+    $sql = "
+        SELECT 
+            DATE(created_at) AS order_date,
+            SUM(total_amount) AS total_revenue,
+            COUNT(id) AS total_orders
+        FROM orders
+        WHERE status = 'giao hàng thành công'
+        GROUP BY DATE(created_at)
+        ORDER BY order_date DESC
+    ";
+    $stmt = $pdo->query($sql);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
+
+
+
+// Lấy tất cả đơn hàng kèm danh sách sản phẩm (không JOIN)
+function getCompletedOrCancelledOrders($pdo)
+{
+    $sql = "
+        SELECT *
+        FROM orders
+        WHERE status IN ('giao hàng thành công', 'đã hủy')
+        ORDER BY created_at DESC
+    ";
+    $stmt = $pdo->query($sql);
+    $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($orders as &$order) {
+
+        $sqlItems = "SELECT * FROM order_items WHERE order_id = :oid";
+        $stmtItems = $pdo->prepare($sqlItems);
+        $stmtItems->execute(['oid' => $order['id']]);
+        $items = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($items as &$item) {
+
+            // ✅ LẤY ID + NAME + PRICE
+            $sqlProduct = "
+                SELECT id, name, price
+                FROM products
+                WHERE id = :pid
+            ";
+            $stmtP = $pdo->prepare($sqlProduct);
+            $stmtP->execute(['pid' => $item['product_id']]);
+            $item['product'] = $stmtP->fetch(PDO::FETCH_ASSOC);
+
+            // ✅ LẤY ẢNH
+            $sqlImage = "
+                SELECT image_url
+                FROM product_images
+                WHERE product_id = :pid
+                LIMIT 1
+            ";
+            $stmtImg = $pdo->prepare($sqlImage);
+            $stmtImg->execute(['pid' => $item['product_id']]);
+            $img = $stmtImg->fetch(PDO::FETCH_ASSOC);
+
+            $item['image'] = $img ? $img['image_url'] : null;
+        }
+
+        $order['items'] = $items;
+    }
+
+    return $orders;
+}
+
+
+
+function searchProducts($pdo, $keyword)
+{
+    $stmt = $pdo->prepare("
+    SELECT 
+        p.*, 
+        (SELECT image_url FROM product_images WHERE product_id = p.id LIMIT 1) AS image_url
+    FROM products p
+    WHERE p.name LIKE :keyword
+");
+    $stmt->execute(['keyword' => "%$keyword%"]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function cancelOrderByAdmin($pdo, $orderId)
+{
+    try {
+        $pdo->beginTransaction();
+
+        // 1. Lấy danh sách sản phẩm trong đơn
+        $stmt = $pdo->prepare("
+            SELECT product_id, quantity
+            FROM order_items
+            WHERE order_id = :order_id
+        ");
+        $stmt->execute(['order_id' => $orderId]);
+        $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Nếu đơn không có sản phẩm
+        if (empty($items)) {
+            throw new Exception("Đơn hàng không có sản phẩm");
+        }
+
+        // 2. Hoàn lại kho (inventory)
+        foreach ($items as $item) {
+            $stmtUpdate = $pdo->prepare("
+                UPDATE inventory
+                SET stock_quantity = stock_quantity + :qty
+                WHERE product_id = :product_id
+            ");
+            $stmtUpdate->execute([
+                'qty' => $item['quantity'],
+                'product_id' => $item['product_id']
+            ]);
+        }
+
+        // 3. Cập nhật trạng thái đơn
+        $stmt = $pdo->prepare("
+            UPDATE orders
+            SET status = 'đã hủy'
+            WHERE id = :id
+              AND status <> 'giao hàng thành công'
+        ");
+        $stmt->execute(['id' => $orderId]);
+
+        // 4. Commit
+        $pdo->commit();
+        return true;
+
+    } catch (Exception $e) {
+        $pdo->rollBack();
+        return false;
+    }
+}
+
+
+
+// thống kê
+
+function thongke($pdo, $date_start, $date_end)
+{
+    $sql = "
+        SELECT 
+            o.id,
+            o.created_at,
+            o.status,
+
+            -- sản phẩm
+            p.name AS product_name,
+
+            -- hình ảnh
+            pi.image_url AS product_image,
+
+            -- giá lúc đặt hàng
+            oi.price AS price_at_order,
+
+            -- số lượng
+            oi.quantity AS quantity,
+
+            -- thành tiền
+            (oi.price * oi.quantity) AS total_price
+
+        FROM orders o, order_items oi, products p, product_images pi
+
+        WHERE o.id = oi.order_id
+          AND oi.product_id = p.id
+          AND pi.product_id = p.id
+          AND o.status = 'giao hàng thành công'
+          AND o.created_at >= :date_start
+          AND o.created_at <= :date_end
+
+        ORDER BY o.created_at DESC
+    ";
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([
+        'date_start' => $date_start,
+        'date_end' => $date_end
+    ]);
+
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
 

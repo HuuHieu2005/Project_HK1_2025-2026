@@ -45,9 +45,12 @@ function login($pdo) {
             $_SESSION['role'] = $user['role'];
               $_SESSION['id'] = $user['id'];
             // Chuyển hướng theo role
-            if ($user['role'] === 'admin' &&  $_SESSION['role']=== 'admin') {
+            if (isset($_SESSION['role']) &&  $_SESSION['role']=== 'admin') {
                 header("Location: /admin");
-            } else {
+            } else if (isset($_SESSION['role']) &&  $_SESSION['role']=== 'shipper') {
+                header("Location: /vanchuyen"); 
+            } 
+            else {
                 header("Location: /user");
             }
             exit;
@@ -72,6 +75,11 @@ function logout() {
 }
 
 function quanLyTaiKhoan($pdo) {
+    session_start();
+    if ($_SESSION['role']!= 'admin') {
+        echo "Bạn không có quyền truy cập trang này!";
+        exit(); 
+    }
     $users = getAllUsers($pdo);
     require_once __DIR__ . '/../view/admin_users.php';
 }
@@ -80,7 +88,9 @@ function deleteUserController($pdo, $userId) {
     header("Location: /manageTK");
 }
 function updateUserRoleController($pdo) {
+    session_start();
     if (!empty($_POST['id']) && !empty($_POST['role'])) {
+        $_SESSION['role'] =$_POST['role'];
         updateUserRole($pdo, (int)$_POST['id'], $_POST['role']);
     }
     header("Location: /manageTK");

@@ -3,116 +3,140 @@
 <head>
     <meta charset="UTF-8">
     <title>Quản lý đơn hàng</title>
-    <style>
-        body {
-            font-family: "Segoe UI", Arial, sans-serif;
-            background: #f8f9fa;
-            padding: 40px;
-            color: #333;
-        }
-        h1 { text-align: center; color: #007bff; margin-bottom: 30px; }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: #fff;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            border-radius: 8px;
-            overflow: hidden;
-        }
-        th, td {
-            padding: 12px 16px;
-            text-align: center;
-            border-bottom: 1px solid #ddd;
-            vertical-align: middle;
-        }
-        th { background: #007bff; color: #fff; text-transform: uppercase; }
-        tr:hover { background: #f1f1f1; }
-        button {
-            background: #28a745;
-            color: white;
-            border: none;
-            padding: 8px 14px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 14px;
-        }
-        button:hover { background: #218838; }
-        .no-orders {
-            text-align: center;
-            color: #777;
-            margin-top: 20px;
-            font-size: 16px;
-        }
-        .container { max-width: 1100px; margin: 0 auto; }
-        .status { font-weight: bold; color: #ffc107; }
-        .products { text-align: left; font-size: 14px; color: #555; }
-        .products ul { padding-left: 20px; margin: 5px 0; }
-        .products li { list-style: disc; margin-bottom: 4px; }
-        a { color: white; text-decoration: none; }
-        .address { font-size: 13px; color: #555; text-align: left; }
-    </style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
-<body>
-<div class="container">
-    <h1>🛍️ Danh sách đơn hàng chờ xử lý</h1>
+<body class="bg-light">
 
-    <table>
-        <tr>
-            <th>Mã đơn</th>
-            <th>Khách hàng</th>
-            <th>Sản phẩm</th>
-            <th>Địa chỉ giao hàng</th>
-            <th>Ngày tạo</th>
-            <th>Tổng tiền</th>
-            <th>Trạng thái</th>
-            <th>Hành động</th>
-        </tr>
+<div class="container my-4">
 
-        <?php if (!empty($pendingOrders)) {
-            foreach ($pendingOrders as $order) {
-                echo '<tr>';
-                echo '<td>' . htmlspecialchars($order['order_id']) . '</td>';
-                echo '<td>' . htmlspecialchars($order['full_name']) . '</td>';
+    <h2 class="text-center text-primary fw-bold mb-4">Đơn hàng của bạn</h2>
 
-                // Danh sách sản phẩm
-                echo '<td class="products"><ul>';
-                foreach ($order['products'] as $p) {
-                    echo '<li>' . htmlspecialchars($p['product_name']) . ' — SL: ' . htmlspecialchars($p['quantity']) . '</li>';
-                }
-                echo '</ul></td>';
+    <!-- ====================== 1. ĐƠN HÀNG ĐANG CHỜ XỬ LÝ ====================== -->
+    <h4 class="text-warning mb-3">⏳ Đang chờ xử lý</h4>
 
-                // Địa chỉ giao hàng
-                echo '<td class="address">'
-                    . htmlspecialchars($order['street']) . ', '
-                    . htmlspecialchars($order['city']) . ', '
-                    . htmlspecialchars($order['country'])
-                    . '</td>';
+    <?php if (empty($pendingOrders)): ?>
+        <div class="alert alert-info">Không có đơn hàng đang chờ xử lý.</div>
+    <?php else: ?>
+        <?php foreach ($pendingOrders as $order): ?>
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-warning text-dark fw-bold">
+                Đơn hàng #<?= htmlspecialchars($order['order_id']) ?>
+                <span class="float-end"><?= htmlspecialchars($order['created_at']) ?></span>
+            </div>
 
-                echo '<td>' . htmlspecialchars($order['created_at']) . '</td>';
-                echo '<td>' . number_format($order['total_amount'], 0, ",", ".") . '₫</td>';
-                echo '<td class="status">' . htmlspecialchars($order['status']) . '</td>';
-                // Use a button with data-order-id and JS handler to show a confirmation before navigating
-                echo '<td><button class="ship-btn" data-order-id="' . htmlspecialchars($order['order_id']) . '">🚚 Vận chuyển</button></td>';
-                echo '</tr>';
-            }
-        } else {
-            echo '<tr><td colspan="8" class="no-orders">Không có đơn hàng nào đang chờ xử lý.</td></tr>';
-        } ?>
-    </table>
+            <div class="card-body">
+                <p><strong>Địa chỉ giao:</strong>
+                    <?= htmlspecialchars($order['street']) ?>, 
+                    <?= htmlspecialchars($order['city']) ?>, 
+                    <?= htmlspecialchars($order['country']) ?>
+                </p>
+
+                <h5>Sản phẩm</h5>
+                <table class="table table-bordered">
+                    <thead>
+                        <tr>
+                            <th>Tên</th>
+                            <th>Giá đặt</th>
+                            <th>Số lượng</th>
+                            <th>Tổng</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($order['products'] as $p): ?>
+                        <tr>
+                      <td>
+    <a href="/detail?id=<?= $p['product_id'] ?>" class="text-decoration-none">
+        <?= htmlspecialchars($p['product_name']) ?>
+    </a>
+</td>                            <td><?= number_format($p['price']) ?>đ</td>
+                            <td><?= $p['quantity'] ?></td>
+                            <td><?= number_format($p['quantity'] * $p['price']) ?>đ</td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+
+                <p class="fw-bold">Tổng thanh toán: <?= number_format($order['total_amount']) ?>đ</p>
+
+                <div class="d-flex justify-content-between">
+                    <form action="/huydonhang" method="post">
+                        <input type="hidden" name="order_id" value="<?= htmlspecialchars($order['order_id']) ?>">
+                        <button class="btn btn-danger">Hủy đơn</button>
+                    </form>
+
+                    <form action="/vanchuyen" method="post">
+                        <input type="hidden" name="order_id" value="<?= htmlspecialchars($order['order_id']) ?>">
+                        <button class="btn btn-primary">Xác nhận vận chuyển</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <?php endforeach; ?>
+    <?php endif; ?>
+
+    <hr class="my-5">
+
+    <!-- ====================== 2. ĐƠN HÀNG ĐANG VẬN CHUYỂN ====================== -->
+    <h4 class="text-info mb-3">🚚 Đang vận chuyển</h4>
+
+    <?php if (empty($shippingOrders)): ?>
+        <div class="alert alert-secondary">Không có đơn hàng đang vận chuyển.</div>
+    <?php else: ?>
+        <?php foreach ($shippingOrders as $order): ?>
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-info text-white fw-bold">
+                Đơn hàng #<?= htmlspecialchars($order['order_id']) ?>
+                <span class="float-end"><?= htmlspecialchars($order['created_at']) ?></span>
+            </div>
+
+            <div class="card-body">
+                <p><strong>Địa chỉ giao:</strong>
+                    <?= htmlspecialchars($order['street']) ?>, 
+                    <?= htmlspecialchars($order['city']) ?>, 
+                    <?= htmlspecialchars($order['country']) ?>
+                </p>
+
+                <h5>Sản phẩm</h5>
+                <table class="table table-bordered">
+                    <thead>
+                        <tr>
+                            <th>Tên</th>
+                            <th>Giá đặt</th>
+                            <th>Số lượng</th>
+                            <th>Tổng</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($order['products'] as $p): ?>
+                        <tr>
+                          <td>
+    <a href="/detail?id=<?= $p['product_id'] ?>" class="text-decoration-none">
+        <?= htmlspecialchars($p['product_name']) ?>
+    </a>
+</td>
+
+                            <td><?= number_format($p['price']) ?>đ</td>
+                            <td><?= $p['quantity'] ?></td>
+                            <td><?= number_format($p['quantity'] * $p['price']) ?>đ</td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+
+                <p class="fw-bold">Tổng thanh toán: <?= number_format($order['total_amount']) ?>đ</p>
+
+                <div class="text-end">
+                    <form action="/hoanthanh" method="post">
+                        <input type="hidden" name="order_id" value="<?= htmlspecialchars($order['order_id']) ?>">
+                        <button class="btn btn-success">Đã giao thành công</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <?php endforeach; ?>
+    <?php endif; ?>
+
 </div>
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('.ship-btn').forEach(function(btn) {
-            btn.addEventListener('click', function (e) {
-                var orderId = this.getAttribute('data-order-id');
-                var confirmed = confirm('Xác nhận vận chuyển cho đơn hàng #' + orderId + ' ?');
-                if (confirmed) {
-                    // Redirect to the same URL used previously
-                    window.location.href = '/vanchuyen?order_id=' + encodeURIComponent(orderId);
-                }
-            });
-        });
-    });
-</script>
+
 </body>
 </html>

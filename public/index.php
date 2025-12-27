@@ -21,12 +21,22 @@ $router->post('/dangnhap', function () {
 });
 $router->get('/user', function () {
     require_once __DIR__ . '/../src/Controller/ProductController.php';
-    $categoryId = $_GET['category'] ?? null;
-    showPages($pdo, $categoryId);
+    if (isset($_GET['keyword'])) {
+        userIndex($pdo);
+        return;
+    } else {
+        $categoryId = $_GET['category'] ?? null;
+        showPages($pdo, $categoryId);
+    }
 });
-$router->get('/admin', function () {
+$router->get('/products', function () {
     require_once __DIR__ . '/../src/Controller/ProductController.php';
     showManage($pdo);
+});
+$router->get('/admin', function () {
+        require_once __DIR__ . '/../src/Controller/ProductController.php';
+
+   GDadmin($pdo);
 });
 $router->get('/dangxuat', function () {
     require_once __DIR__ . '/../src/Controller/UserController.php';
@@ -136,14 +146,12 @@ $router->get('/orderdetail', function () {
     require_once __DIR__ . '/../src/Controller/ProductController.php';
     $userId = $_SESSION['id'];
     getOrdersByUserController($pdo, $userId);
-    
 });
 $router->get('/history', function () {
     session_start();
     require_once __DIR__ . '/../src/Controller/ProductController.php';
     $userId = $_SESSION['id'];
     placeOrderController($pdo, $userId);
-    
 });
 $router->get('/infor', function () {
     session_start();
@@ -184,28 +192,40 @@ $router->post('/infor', function () {
     );
 });
 $router->get('/vanchuyen', function () {
+    require_once __DIR__ . '/../src/Controller/ProductController.php';
+    vanChuyenController($pdo);
+});
+
+$router->post('/vanchuyen', function () {
     session_start();
     require_once __DIR__ . '/../src/Controller/ProductController.php';
-    $userId = $_SESSION['id'];
-    $orderId = $_GET['order_id'];
+    $userId = $_SESSION['id'] ?? null;
+    $orderId = $_POST['order_id'] ?? null;
     shippingOrderController($pdo, $orderId, $userId);
-    
 });
+
 $router->get('/xacnhan', function () {
+    session_start();
     require_once __DIR__ . '/../src/Controller/ProductController.php';
-    Laydonhangdangchoxacnhan($pdo);
+    Laydonhangdangchoxacnhan(pdo: $pdo);
 });
 
 $router->get('/ship', function () {
     require_once __DIR__ . '/../src/Controller/ProductController.php';
-   getOrdersByStatusController($pdo);
+    getOrdersByStatusController($pdo);
 });
 $router->get('/hoanthanh', function () {
     session_start();
     require_once __DIR__ . '/../src/Controller/ProductController.php';
     $orderId = $_GET['order_id'];
-  makeShipperController($pdo, $orderId);
-    
+    makeShipperController($pdo, $orderId);
+});
+// Accept POST for hoanthanh so order_id can be sent via POST
+$router->post('/hoanthanh', function () {
+    session_start();
+    require_once __DIR__ . '/../src/Controller/ProductController.php';
+    $orderId = $_POST['order_id'] ?? null;
+    makeShipperController($pdo, $orderId);
 });
 $router->get('/manageTK', function () {
     require_once __DIR__ . '/../src/Controller/UserController.php';
@@ -218,6 +238,25 @@ $router->post('/deleteUser', function () {
 });
 $router->post('/updateUser', function () {
     require_once __DIR__ . '/../src/Controller/UserController.php';
-     updateUserRoleController($pdo);
+    updateUserRoleController($pdo);
+});
+$router->get('/doanhthu', function () {
+    session_start();
+    require_once __DIR__ . '/../src/Controller/ProductController.php';
+    thongkedieukhien($pdo);
+});
+$router->get('/Allorder', function () {
+    session_start();
+    require_once __DIR__ . '/../src/Controller/ProductController.php';
+    getCompletedOrCancelledOrdersController($pdo);
+});
+$router->post('/huydonhang', function () {
+    require_once __DIR__ . '/../src/Controller/ProductController.php';
+    session_start();
+    
+    $orderId = $_POST['order_id'] ?? null;
+    $role = $_SESSION['role'] ?? null;
+    test( $pdo, $orderId );
+   
 });
 $router->run();

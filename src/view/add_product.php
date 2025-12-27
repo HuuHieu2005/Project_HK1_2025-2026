@@ -45,8 +45,12 @@ $categories = $stmt->fetchAll();
         </div>
 
         <div class="mb-3">
-          <label for="price" class="form-label">Giá (VNĐ)</label>
+          <label for="price" class="form-label">Giá gốc (VNĐ)</label>
           <input type="number" class="form-control" id="price" name="price" required>
+        </div>
+         <div class="mb-3">
+          <label for="price" class="form-label">Giá bán (VNĐ)</label>
+          <input type="number" class="form-control" id="sale" name="sale" required>
         </div>
 
         <div class="mb-3">

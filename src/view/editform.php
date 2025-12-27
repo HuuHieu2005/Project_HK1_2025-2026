@@ -56,6 +56,15 @@
           <label class="form-label">Giá</label>
           <input type="number" step="0.01" name="price" value="<?= $product['price'] ?>" class="form-control" required>
       </div>
+       <div class="mb-3">
+          <label class="form-label">Giá bán</label>
+          <input type="number" step="0.01" 
+       name="sale" 
+       value="<?= htmlspecialchars($product['sale'] ?? '' ) ?>" 
+       class="form-control" 
+       required>
+
+      </div>
 
       <div class="mb-3">
           <label class="form-label">Loại sản phẩm</label>

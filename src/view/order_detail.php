@@ -31,12 +31,15 @@ if (empty($orders)) {
             echo '              <img src="' . htmlspecialchars($item['image_url']) . '" alt="' . htmlspecialchars($item['product_name']) . '" class="img-fluid rounded">';
             echo '          </div>';
             echo '          <div class="col-md-6">';
-            echo '              <h6 class="mb-1">' . htmlspecialchars($item['product_name']) . '</h6>';
+         echo '<a href="/detail?id=' . $item['product_id'] . '" class="text-decoration-none">
+        <h6 class="mb-1">' . htmlspecialchars($item['product_name']) . '</h6>
+      </a>';
+
             echo '              <p class="text-muted small mb-1">' . htmlspecialchars($item['description']) . '</p>';
             echo '              <small>Số lượng: ' . htmlspecialchars($item['quantity']) . '</small>';
             echo '          </div>';
             echo '          <div class="col-md-4 text-end">';
-            echo '              <strong>' . number_format($item['price'], 0, ",", ".") . '₫</strong>';
+            echo '              <strong>' . number_format($item['order_price'], 0, ",", ".") . '₫</strong>';
             echo '          </div>';
             echo '      </div>';
         }
@@ -48,7 +51,6 @@ if (empty($orders)) {
         echo '</div>';
     }
 }
-
 echo '</div>';
 echo '</body>';
 echo '</html>';

@@ -35,7 +35,7 @@ echo '</div>';
 echo '<div class="col-md-7">';
 echo '<h2 class="product-title">' . htmlspecialchars($product['product_name']) . '</h2>';
 echo '<p><strong>Loại sản phẩm:</strong> ' . htmlspecialchars($product['category_name']) . '</p>';
-echo '<p class="product-price">' . number_format($product['price'], 0, ",", ".") . ' VNĐ</p>';
+echo '<p class="product-price">' . number_format($product['sale_price'], 0, ",", ".") . ' VNĐ</p>';
 echo '<p><strong>Số lượng còn lại:</strong> ' . $product['stock_quantity'] . '</p>';
 echo '<p><strong>Tình trạng:</strong> ' . $product['status'] . '</p>';
 echo '<p><strong>Mô tả:</strong><br>' . nl2br(htmlspecialchars($product['description'] ?? "Không có mô tả")) . '</p>';
@@ -60,8 +60,12 @@ echo '</div>'; // end row
 // Phần đánh giá & bình luận
 echo '<div class="review-box">';
 echo '<h4>Đánh giá & Bình luận</h4>';
-
+  if(isset($_SESSION['error1'])){
+        echo '<div class="alert alert-danger" role="alert">' . htmlspecialchars($_SESSION['error1']) . '</div>';
+        unset($_SESSION['error1']);
+    }
 if (!empty($product['reviews'])) {
+  
     foreach ($product['reviews'] as $rev) {
         echo '<div class="review">';
         echo '<div class="d-flex justify-content-between">';

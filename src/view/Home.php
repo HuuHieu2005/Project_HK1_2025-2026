@@ -58,8 +58,8 @@
         echo '  <img src="' . htmlspecialchars($product['image_url']) . '" alt="">';
         echo '  <div class="product-info">';
        echo '    <h3><a href="/detail?id=' . $product['id'] . '">' 
-          . htmlspecialchars($product['name']) . '</a></h3>';
-        echo '    <p>' . number_format($product['price']) . '</p>';
+          . htmlspecialchars($product['name']) . '</a></h3>'; 
+        echo '    <p>' . number_format($product['sale_price']) . '</p>';
         echo '    <a href="" class="btn-buy">Mua ngay</a>';
         echo '  </div>';
         echo '</div>';
